@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>2048: Три Кота Эволюция</title>
+    <style>
+        /* ОСНОВНЫЕ СТИЛИ */
+        body { 
+            background: #fff9e6; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            font-family: 'Comic Sans MS', 'Chalkboard SE', cursive; 
+            margin: 0; 
+            padding-top: 10px; 
+            overflow: hidden; 
+            touch-action: none;
+        }
+
+        /* ОБНОВЛЕННОЕ ГЛАВНОЕ МЕНЮ */
+        .menu-overlay { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: linear-gradient(135deg, #fff9e6 0%, #ffecb3 100%); 
+            z-index: 100; display: flex; justify-content: center; align-items: center; 
+        }
+
+        .menu-content { 
+            text-align: center; background: white; padding: 25px; 
+            border-radius: 40px; border: 6px solid #ff9900; 
+            box-shadow: 0 15px 0 #e68a00, 0 20px 40px rgba(0,0,0,0.1); 
+            width: 85%; max-width: 420px;
+        }
+
+        .menu-content h1 { 
+            font-size: 32px; color: #ff6600; margin: 0 0 20px 0; 
+            background: #fff; padding: 10px; border-radius: 20px;
+            display: inline-block; transform: rotate(-2deg);
+            border: 3px solid #ff9900;
+        }
+
+        /* Сетка уровней */
+        #levels-list {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .btn-menu {
+            background: white;
+            border: 3px solid #ff9900;
+            border-bottom: 6px solid #ff9900;
+            border-radius: 20px;
+            padding: 15px 5px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-menu:hover {
+            transform: translateY(-3px);
+            background: #fffcf0;
+            border-color: #ff6600;
+        }
+
+        .btn-menu:active {
+            transform: translateY(2px);
+            border-bottom-width: 2px;
+        }
+
+        .lvl-icon { font-size: 28px; margin-bottom: 5px; }
+        .lvl-name { font-size: 16px; font-weight: bold; color: #555; }
+        .lvl-badge { 
+            font-size: 11px; background: #ff9900; color: white; 
+            padding: 2px 8px; border-radius: 10px; margin-top: 5px;
+        }
+
+        /* ИГРОВОЙ ИНТЕРФЕЙС */
+        .game-controls { display: flex; gap: 8px; margin-bottom: 10px; }
+        .ctrl-btn { 
+            background: #4caf50; border: none; padding: 10px 12px; 
+            color: white; border-radius: 12px; cursor: pointer; 
+            font-weight: bold; border-bottom: 4px solid #388e3c; font-size: 14px;
+        }
+        .restart-btn { background: #ff6600; border-bottom: 4px solid #cc5200; }
+        .undo-btn { background: #776e65; border-bottom: 4px solid #554e48; }
+
+        .score-container { 
+            background: #ffcc00; padding: 10px; color: #776e65; 
+            border-radius: 20px; border: 4px solid #ff9900; 
+            margin-bottom: 10px; text-align: center; min-width: 260px; 
+        }
+        
+        .grid-container { 
+            background: #ff9900; border-radius: 15px; 
+            position: relative; padding: 8px; box-shadow: 0 6px 0 #cc7a00; 
+        }
+        .grid-row { display: flex; }
+        .grid-cell { background: rgba(255, 255, 255, 0.35); border-radius: 10px; margin: 4px; }
+        
+        .tile-container { position: absolute; z-index: 10; top: 8px; left: 8px; }
+        .tile { 
+            position: absolute; border-radius: 10px; display: flex; 
+            justify-content: flex-end; align-items: flex-start; 
+            font-weight: bold; color: #776e65; padding: 4px; box-sizing: border-box;
+            transition: left 110ms ease-in-out, top 110ms ease-in-out;
+            background-size: 85% 85%; background-repeat: no-repeat; background-position: center bottom;
+            background-color: white; border-bottom: 3px solid rgba(0,0,0,0.1);
+        }
+
+        /* Плитки персонажей */
+        .tile-2 { background-image: url('img/milk.png'); }
+        .tile-4 { background-image: url('img/cookie.png'); }
+        .tile-8 { background-image: url('img/korzhik.png'); background-color: #ff9800; }
+        .tile-16 { background-image: url('img/karamelka.png'); background-color: #f06292; }
+        .tile-32 { background-image: url('img/kompot.png'); background-color: #81c784; }
+        .tile-64 { background-image: url('img/papa.png'); background-color: #64b5f6; }
+        .tile-128 { background-image: url('img/mama.png'); background-color: #ba68c8; }
+        .tile-256, .tile-512, .tile-1024, .tile-2048 { background-image: url('img/win.png'); background-color: #ffcc00; }
+
+        .tile-new { animation: appear 200ms ease; }
+        @keyframes appear { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+    </style>
+    <!-- Настройка для iOS (Safari) -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Три Кота 2048">
+<link rel="apple-touch-icon" href="img/korzhik.png">
+
+<!-- Настройка для Android/Chrome -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#ff9900">
+
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+</head>
+
+<body>
+
+    <!-- МЕНЮ -->
+    <div id="main-menu" class="menu-overlay">
+        <div class="menu-content">
+            <h1>Три Кота: 2048</h1>
+            <div id="levels-list"></div>
+        </div>
+    </div>
+
+    <!-- ИГРА -->
+    <div id="game-ui" style="display: none; flex-direction: column; align-items: center;">
+        <div class="game-controls">
+            <button class="ctrl-btn" onclick="showMainMenu()">🏠 Меню</button>
+            <button class="ctrl-btn undo-btn" onclick="undoMove()">↩ Назад</button>
+            <button class="ctrl-btn restart-btn" onclick="restartCurrentGame()">🔄 Заново</button>
+        </div>
+
+        <div class="score-container">
+            <div id="level-name" style="color: #ff6600; font-size: 14px; font-weight: bold;"></div>
+            Счет: <span id="score">0</span> | Рекорд: <span id="best-score">0</span>
+            <div id="goal-text" style="font-size: 11px; margin-top: 3px; color: #887b70;"></div>
+        </div>
+        
+        <div class="grid-container">
+            <div id="grid-base"></div>
+            <div class="tile-container" id="tile-container"></div>
+        </div>
+    </div>
+
+<script>
+const LEVELS = [
+    { icon: "🐾", name: "Разминка", size: 5, win: 256, fourChance: 0.02, tileSize: 55 },
+    { icon: "🐱", name: "Обучение", size: 5, win: 512, fourChance: 0.05, tileSize: 55 },
+    { icon: "🧁", name: "Классика", size: 4, win: 1024, fourChance: 0.10, tileSize: 75 },
+    { icon: "👑", name: "Мастер", size: 4, win: 2048, fourChance: 0.15, tileSize: 75 },
+    { icon: "⚡", name: "Эксперт", size: 3, win: 1024, fourChance: 0.20, tileSize: 95 },
+    { icon: "🔥", name: "Легенда", size: 3, win: 2048, fourChance: 0.30, tileSize: 95 }
+];
+
+let currentLevelIdx = 0;
+let currentGame = null;
+
+// --- КЛАССЫ ЛОГИКИ ---
+function Tile(pos, val) {
+    this.x = pos.x; this.y = pos.y; this.value = val || 2;
+    this.mergedFrom = null;
+    this.updatePosition = function(p) { this.x = p.x; this.y = p.y; };
+}
+
+function Grid(size) {
+    this.size = size;
+    this.cells = Array.from({length:size}, () => Array(size).fill(null));
+    this.eachCell = f => { for(let x=0;x<size;x++) for(let y=0;y<size;y++) f(x,y,this.cells[x][y]); };
+    this.availableCells = () => { let c=[]; this.eachCell((x,y,t) => {if(!t) c.push({x,y})}); return c; };
+    this.cellsAvailable = () => !!this.availableCells().length;
+    this.randomAvailableCell = () => { let c=this.availableCells(); return c[Math.floor(Math.random()*c.length)]; };
+    this.insertTile = t => this.cells[t.x][t.y] = t;
+    this.removeTile = t => this.cells[t.x][t.y] = null;
+    this.cellContent = c => (c && c.x>=0 && c.x<size && c.y>=0 && c.y<size) ? this.cells[c.x][c.y] : null;
+    this.withinBounds = c => c && c.x>=0 && c.x<size && c.y>=0 && c.y<size;
+    this.cellAvailable = c => !this.cellContent(c);
+}
+
+function Actuator(config) {
+    this.tileContainer = document.getElementById("tile-container");
+    this.gridBase = document.getElementById("grid-base");
+    this.drawGrid = () => {
+        this.gridBase.innerHTML = "";
+        for(let r=0; r<config.size; r++) {
+            let row = document.createElement("div"); row.className = "grid-row";
+            for(let c=0; c<config.size; c++) {
+                let cell = document.createElement("div"); cell.className = "grid-cell";
+                cell.style.width = cell.style.height = config.tileSize + "px";
+                row.appendChild(cell);
+            }
+            this.gridBase.appendChild(row);
+        }
+    };
+    this.actuate = (grid, state) => {
+        window.requestAnimationFrame(() => {
+            this.tileContainer.innerHTML = "";
+            grid.eachCell((x, y, tile) => {
+                if (tile) {
+                    const wrapper = document.createElement("div");
+                    const offset = 8; // margin
+                    wrapper.className = `tile tile-${tile.value} tile-new`;
+                    wrapper.style.width = wrapper.style.height = config.tileSize + "px";
+                    wrapper.style.left = x * (config.tileSize + offset) + "px";
+                    wrapper.style.top = y * (config.tileSize + offset) + "px";
+                    wrapper.style.fontSize = (config.tileSize / 4) + "px";
+                    wrapper.textContent = tile.value;
+                    this.tileContainer.appendChild(wrapper);
+                }
+            });
+            document.getElementById("score").textContent = state.score;
+            document.getElementById("best-score").textContent = state.best;
+        });
+    };
+}
+
+class Game {
+    constructor(level) {
+        this.level = level;
+        this.grid = new Grid(level.size);
+        this.actuator = new Actuator(level);
+        this.score = 0; this.history = [];
+        this.best = localStorage.getItem(`best_${level.name}`) || 0;
+        this.actuator.drawGrid();
+        this.addRandomTile(); this.addRandomTile();
+        this.updateView();
+    }
+
+    addRandomTile() {
+        if (this.grid.cellsAvailable()) {
+            const val = Math.random() < this.level.fourChance ? 4 : 2;
+            this.grid.insertTile(new Tile(this.grid.randomAvailableCell(), val));
+        }
+    }
+
+    updateView() { this.actuator.actuate(this.grid, { score: this.score, best: this.best }); }
+
+    move(direction) {
+        const vector = { 0: {x:0, y:-1}, 1: {x:1, y:0}, 2: {x:0, y:1}, 3: {x:-1, y:0} }[direction];
+        let xArr = [], yArr = [];
+        for (let i = 0; i < this.level.size; i++) { xArr.push(i); yArr.push(i); }
+        if (vector.x === 1) xArr.reverse(); if (vector.y === 1) yArr.reverse();
+
+        let moved = false;
+        this.grid.eachCell((x, y, tile) => { if (tile) tile.mergedFrom = null; });
+
+        const prevState = JSON.stringify({
+            grid: this.grid.cells.map(row => row.map(t => t ? {x:t.x, y:t.y, value:t.value} : null)),
+            score: this.score
+        });
+
+        xArr.forEach(x => {
+            yArr.forEach(y => {
+                const cell = { x, y };
+                const tile = this.grid.cellContent(cell);
+                if (tile) {
+                    let previous, farthest = cell;
+                    do { previous = farthest; farthest = { x: previous.x + vector.x, y: previous.y + vector.y }; }
+                    while (this.grid.withinBounds(farthest) && this.grid.cellAvailable(farthest));
+
+                    const next = this.grid.cellContent(farthest);
+                    if (next && next.value === tile.value && !next.mergedFrom) {
+                        const merged = new Tile(farthest, tile.value * 2);
+                        merged.mergedFrom = true;
+                        this.grid.removeTile(tile);
+                        this.grid.removeTile(next);
+                        this.grid.insertTile(merged);
+                        this.score += merged.value;
+                        if (this.score > this.best) { this.best = this.score; localStorage.setItem(`best_${this.level.name}`, this.best); }
+                        moved = true;
+                        if (merged.value >= this.level.win) {
+    this.celebrate(); // ЗАПУСКАЕМ САЛЮТ!
+    setTimeout(() => { 
+        alert(`Миу-миу-миу! Уровень "${this.level.name}" пройден!`); 
+        this.nextLevel(); 
+    }, 500); // Немного увеличим задержку, чтобы полюбоваться салютом
+}
+
+                    } else if (previous.x !== x || previous.y !== y) {
+                        this.grid.removeTile(tile);
+                        tile.updatePosition(previous);
+                        this.grid.insertTile(tile);
+                        moved = true;
+                    }
+                }
+            });
+        });
+
+        if (moved) {
+            this.history.push(prevState);
+            if(this.history.length > 10) this.history.shift();
+            this.addRandomTile();
+            this.updateView();
+            if (!this.movesAvailable()) setTimeout(() => alert("Ой! Ходов больше нет."), 300);
+        }
+    }
+
+    nextLevel() {
+        let nIdx = currentLevelIdx + 1;
+        if (nIdx < LEVELS.length) startLevel(nIdx);
+        else { alert("Ура! Все уровни пройдены!"); showMainMenu(); }
+    }
+    celebrate() {
+    const duration = 3 * 1000;
+    const end = Date.now() + duration;
+
+    (function frame() {
+        // Запуск конфетти с левого и правого краев
+        confetti({
+            particleCount: 3,
+            angle: 60,
+            spread: 55,
+            origin: { x: 0 },
+            colors: ['#ff9900', '#ffcc00', '#4caf50']
+        });
+        confetti({
+            particleCount: 3,
+            angle: 120,
+            spread: 55,
+            origin: { x: 1 },
+            colors: ['#f06292', '#ba68c8', '#64b5f6']
+        });
+
+        if (Date.now() < end) {
+            requestAnimationFrame(frame);
+        }
+    }());
+}
+
+    movesAvailable() {
+        if (this.grid.cellsAvailable()) return true;
+        for (let x = 0; x < this.level.size; x++) {
+            for (let y = 0; y < this.level.size; y++) {
+                let t = this.grid.cellContent({x, y});
+                if (t) {
+                    for (let d = 0; d < 4; d++) {
+                        let v = { 0: {x:0, y:-1}, 1: {x:1, y:0}, 2: {x:0, y:1}, 3: {x:-1, y:0} }[d];
+                        let o = this.grid.cellContent({ x: x + v.x, y: y + v.y });
+                        if (o && o.value === t.value) return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+}
+
+// --- СИСТЕМНЫЕ ФУНКЦИИ ---
+function showMainMenu() { 
+    document.getElementById("main-menu").style.display = "flex"; 
+    document.getElementById("game-ui").style.display = "none"; 
+    currentGame = null; 
+}
+
+function startLevel(idx) {
+    currentLevelIdx = idx;
+    const level = LEVELS[idx];
+    document.getElementById("main-menu").style.display = "none";
+    document.getElementById("game-ui").style.display = "flex";
+    document.getElementById("level-name").textContent = level.icon + " " + level.name;
+    document.getElementById("goal-text").textContent = `Собери плитку ${level.win}, чтобы открыть новый этап!`;
+    currentGame = new Game(level);
+}
+
+function restartCurrentGame() { startLevel(currentLevelIdx); }
+
+function undoMove() {
+    if (currentGame && currentGame.history.length > 0) {
+        const prevState = JSON.parse(currentGame.history.pop());
+        currentGame.score = prevState.score;
+        currentGame.grid.cells = prevState.grid.map(row => row.map(t => t ? new Tile({x:t.x, y:t.y}, t.value) : null));
+        currentGame.updateView();
+    }
+}
+
+// Рендер кнопок меню
+const levelsList = document.getElementById("levels-list");
+LEVELS.forEach((lvl, idx) => {
+    const btn = document.createElement("button");
+    btn.className = "btn-menu";
+    btn.innerHTML = `
+        <span class="lvl-icon">${lvl.icon}</span>
+        <span class="lvl-name">${lvl.name}</span>
+        <span class="lvl-badge">${lvl.size}x${lvl.size}</span>
+    `;
+    btn.onclick = () => startLevel(idx);
+    levelsList.appendChild(btn);
+});
+
+// Управление
+window.addEventListener("keydown", e => {
+    if (!currentGame) return;
+    const map = { "ArrowUp": 0, "ArrowRight": 1, "ArrowDown": 2, "ArrowLeft": 3, "w": 0, "d": 1, "s": 2, "a": 3 };
+    if (map[e.key] !== undefined) { e.preventDefault(); currentGame.move(map[e.key]); }
+});
+
+// Исправленное управление свайпами для телефонов
+let tS = null;
+
+window.addEventListener("touchstart", e => {
+    // Предотвращаем прокрутку страницы при начале касания
+    if (e.target.closest('.grid-container')) e.preventDefault();
+    tS = { 
+        x: e.touches[0].clientX, 
+        y: e.touches[0].clientY 
+    };
+}, { passive: false });
+
+window.addEventListener("touchmove", e => {
+    // Блокируем скролл во время движения пальца по полю
+    if (e.target.closest('.grid-container')) e.preventDefault();
+}, { passive: false });
+
+window.addEventListener("touchend", e => {
+    if (!tS || !currentGame) return;
+
+    // Берем координаты из changedTouches, так как в touchend список touches пуст
+    const dx = e.changedTouches[0].clientX - tS.x;
+    const dy = e.changedTouches[0].clientY - tS.y;
+
+    // Порог чувствительности свайпа (30 пикселей)
+    if (Math.abs(dx) > 30 || Math.abs(dy) > 30) {
+        if (Math.abs(dx) > Math.abs(dy)) {
+            currentGame.move(dx > 0 ? 1 : 3); // Вправо : Влево
+        } else {
+            currentGame.move(dy > 0 ? 2 : 0); // Вниз : Вверх
+        }
+    }
+    tS = null;
+}, { passive: false });
+
+</script>
+</body>
+</html>
